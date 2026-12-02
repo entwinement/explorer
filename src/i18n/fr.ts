@@ -1,5 +1,14 @@
 /** English source messages are stable keys; user content and XYZDSL syntax stay unchanged. */
 export const fr: Record<string, string> = {
+  "Enter VR": "Entrer en VR",
+  "Exit VR": "Quitter la VR",
+  "Recenter": "Recentrer",
+  "Starting VR…": "Démarrage de la VR…",
+  "Rotate your phone to landscape": "Tournez votre téléphone en mode paysage",
+  "VR requires HTTPS and a phone with orientation sensors.": "La VR nécessite HTTPS et un téléphone avec des capteurs d’orientation.",
+  "Motion permission was denied. Enable it in browser settings and try again.": "L’accès aux capteurs a été refusé. Autorisez-le dans les paramètres du navigateur et réessayez.",
+  "Could not start VR.": "Impossible de démarrer la VR.",
+  "No orientation data. Check motion permissions or exit VR and try another browser.": "Aucune donnée d’orientation. Vérifiez les autorisations des capteurs ou quittez la VR et essayez un autre navigateur.",
   "Turn off visibility lighting": "Désactiver l’éclairage de visibilité",
   "Visibility lighting": "Éclairage de visibilité",
   "Restore original lighting for visibility": "Rétablir l’éclairage d’origine pour améliorer la visibilité",

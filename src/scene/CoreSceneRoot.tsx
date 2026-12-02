@@ -1,3 +1,4 @@
+import { MobileVrRenderer, useMobileVr } from './MobileVr';
 import { PhysicsCamera } from '../physics/PhysicsCamera';
 import { useSimulation } from '../physics/useSimulation';
 import { SimulationControls } from '../physics/SimulationControls';
@@ -119,9 +120,11 @@ export function SceneRoot({ initialViewPoint = 0, onViewPointChange, galleryCanP
   const tour = useViewPointTour(authoredDocument, points.length, mobile, editorMode, forceTour || Boolean(onTraverseGallery), initialViewPoint, onViewPointChange);
   const pointIndex = tour.index;
   const point = pointIndex === undefined ? undefined : points[pointIndex];
+  const vr = useMobileVr(Boolean(point) && !editorMode);
+  const [sensorMissing, setSensorMissing] = useState(false);
   const enterLooking = useCallback(() => { dismissHint(); setLooking(true); }, [dismissHint]);
   const selectPoint = useCallback((index: number) => { dismissHint(); tour.select(index); }, [dismissHint, tour.select]);
-  const gallerySwipe = useGallerySwipe(onTraverseGallery, gallery && points.length > 1 ? tour.traverse : undefined, gallery && !looking,
+  const gallerySwipe = useGallerySwipe(onTraverseGallery, gallery && points.length > 1 ? tour.traverse : undefined, gallery && !looking && !vr.active,
     (axis, delta) => axis === 'y' ? (delta > 0 ? galleryCanNext : galleryCanPrevious) : pointIndex !== undefined && points.length > 1, dismissHint, enterLooking);
   const cameraMode = point ? 'pov' : 'orbit';
   // A thin editor selection must not carry its tiny near plane into a room tour:
@@ -139,10 +142,10 @@ export function SceneRoot({ initialViewPoint = 0, onViewPointChange, galleryCanP
   const cameraRef = useRef<ThreePerspectiveCamera>(null);
 
   return (
-    <div className={`scene-viewport${gallery ? ` gallery-feed${looking ? " is-looking" : ""}` : ""}`} {...gallerySwipe.handlers}>
-    {galleryOverlay}
-    <SimulationControls runtime={physics} />
-    <div className="gallery-scene-motion" style={gallery ? gallerySwipe.style : undefined}>
+    <div ref={vr.container} className={`scene-viewport${vr.active ? " mobile-vr" : ""}${gallery ? ` gallery-feed${looking ? " is-looking" : ""}` : ""}`} {...gallerySwipe.handlers}>
+    {!vr.active && galleryOverlay}
+    {!vr.active && <SimulationControls runtime={physics} />}
+    <div className="gallery-scene-motion" style={gallery && !vr.active ? gallerySwipe.style : undefined}>
     <div className={gallery ? "gallery-scene-card" : "scene-surface"} data-gallery-card={gallery ? true : undefined}>
     <RendererBoundary key={rendererGeneration} onRetry={retryRenderer}>
     <Canvas
@@ -172,7 +175,8 @@ export function SceneRoot({ initialViewPoint = 0, onViewPointChange, galleryCanP
       ))}
       {selectedNode && !point && (editorMode || (!selectedNode.metadata?.viewPoint && !selectedNode.light)) ? <SelectionBounds node={selectedNode} /> : null}
       {cameraMode === 'orbit' ? <OrbitControls enabled={!gallery || looking} ref={orbitRef} makeDefault target={orbitTarget} maxPolarAngle={Math.PI} /> : null}
-      <ViewPointControls lookEnabled={!gallery || looking} galleryMode={gallery} onTraverseDocument={!looking ? onTraverseGallery : undefined} point={point} orbitTarget={tour.orbitTarget} onTraverse={tour.traverse} onExit={gallery && looking ? exitLooking : tour.exit} />
+      <ViewPointControls lookEnabled={!vr.active && (!gallery || looking)} galleryMode={gallery} onTraverseDocument={!looking ? onTraverseGallery : undefined} point={point} orbitTarget={tour.orbitTarget} onTraverse={tour.traverse} onExit={vr.active ? vr.exit : gallery && looking ? exitLooking : tour.exit} />
+      {vr.active && point && <MobileVrRenderer recenter={vr.recenter} pointId={point.id} rotation={point.transform.rotation} onSensorMissing={setSensorMissing} />}
       <PhysicsCamera simulation={physics.simulation} active={!point} />
       <CameraClipController nodes={cameraSizingNodes} scale={sceneScale} selectionBounds={selectionBounds} />
       <EditorSelectionControls
@@ -205,7 +209,7 @@ export function SceneRoot({ initialViewPoint = 0, onViewPointChange, galleryCanP
       extension.loseContext();
       setTimeout(() => extension.restoreContext(), 1000);
     }}>{t("Test graphics recovery")}</button>}
-    {gallery ? <GalleryPager points={points} index={pointIndex} looking={looking} onLookingChange={value => { dismissHint(); setLooking(value); }} onSelect={selectPoint} canHint={Boolean(onTraverseGallery) && galleryCanNext} ready={preparation === 'ready' || preparation === 'error'} interacted={interacted} /> : mobile ? point && points.length > 1 && (
+    {!vr.active && (gallery ? <GalleryPager points={points} index={pointIndex} looking={looking} onLookingChange={value => { dismissHint(); setLooking(value); }} onSelect={selectPoint} canHint={Boolean(onTraverseGallery) && galleryCanNext} ready={preparation === 'ready' || preparation === 'error'} interacted={interacted} /> : mobile ? point && points.length > 1 && (
       <nav className="view-point-overlays" aria-label={t("View point traversal")}>
         <span className="view-point-status" role="status">{t("View point")} {(pointIndex ?? 0) + 1} {t("of")} {points.length}</span>
         <button type="button" aria-label={t("Previous view point")} onClick={() => tour.traverse(-1)}>‹</button>
@@ -227,7 +231,17 @@ export function SceneRoot({ initialViewPoint = 0, onViewPointChange, galleryCanP
         <p>{editorMode ? t("Ctrl/Cmd + wheel rotate \u00b7 +/\u2212 resize all \u00b7 X/Y/Z resize axis \u00b7 Shift decreases \u00b7 [ step fine/coarse \u00b7 ] angle fine/coarse \u00b7") + " " : ''}{t("Cmd/Ctrl + click to select")}</p>
       </>}
     </section>
-    )}
+    ))}
+    {!editorMode && point && <div className="mobile-vr-controls" onPointerDown={event => event.stopPropagation()}>
+      {vr.active ? <>
+        <button onClick={vr.exit}>{t("Exit VR")}</button>
+        <button onClick={vr.center}>{t("Recenter")}</button>
+        {points.length > 1 && <><button onClick={() => tour.traverse(-1)}>{t("Previous")}</button><button onClick={() => tour.traverse(1)}>{t("Next")}</button></>}
+        <span className="mobile-vr-rotate">{t("Rotate your phone to landscape")}</span>
+        {sensorMissing && <span role="alert">{t("No orientation data. Check motion permissions or exit VR and try another browser.")}</span>}
+      </> : <button disabled={vr.pending} onClick={() => void vr.enter()}>{t(vr.pending ? "Starting VR…" : "Enter VR")}</button>}
+      {vr.error && <span role="alert">{t(vr.error)}</span>}
+    </div>}
     </div>
   );
 }

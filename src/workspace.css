@@ -1802,3 +1802,11 @@ button {
 .visibility-lighting-toggle[aria-pressed="true"] { color: #fde68a; border-color: #fde68a80; background: #373020ed; }
 .visibility-lighting-toggle:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
 .mode-controls { right: 10rem; }
+
+.mobile-vr-controls { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 60; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 90%; }
+.mobile-vr-controls button, .mobile-vr-controls span { color: white; background: #151820e6; padding: 8px 12px; border-radius: 8px; }
+.scene-viewport.mobile-vr { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 10000; background: #151820; }
+.mobile-vr .gallery-scene-card { transform: none; border-radius: 0; box-shadow: none; }
+.mobile-vr::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: black; pointer-events: none; }
+.mobile-vr-rotate { display: none; }
+@media (orientation: portrait) { .mobile-vr .mobile-vr-rotate { display: block; } }

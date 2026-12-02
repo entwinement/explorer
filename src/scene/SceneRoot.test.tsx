@@ -29,7 +29,7 @@ function viewport(mobile: boolean) {
   vi.stubGlobal('matchMedia', () => ({ matches: mobile, addEventListener: noop, removeEventListener: noop }));
 }
 describe('tour viewer controls', () => {
-  it('shows only looping traversal overlays on mobile without quality, exit, or instructions', () => {
+  it('shows looping traversal and VR entry on mobile without editor controls', () => {
     viewport(true);
     render(<SceneRoot {...props} document={createSpatialDocument(source)} />);
     expect(screen.getByRole('status').textContent).toBe('View point 1 of 2');
@@ -37,7 +37,8 @@ describe('tour viewer controls', () => {
     expect(screen.getByRole('status').textContent).toBe('View point 2 of 2');
     fireEvent.click(screen.getByRole('button', { name: 'Next view point' }));
     expect(screen.getByRole('status').textContent).toBe('View point 1 of 2');
-    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getAllByRole('button')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Enter VR' })).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByText('Exit tour')).toBeNull();
     expect(screen.queryByText(/Drag.*look/)).toBeNull();
@@ -46,7 +47,7 @@ describe('tour viewer controls', () => {
     viewport(true);
     const document = createSpatialDocument(source.split('\n')[0]);
     const view = render(<SceneRoot {...props} document={document} />);
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Enter VR' })).toBeTruthy();
     view.rerender(<SceneRoot {...props} editorMode document={document} />);
     expect(screen.queryByRole('navigation', { name: 'View point traversal' })).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();

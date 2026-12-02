@@ -440,3 +440,19 @@ Explorer and the desktop viewer. Source maps, provenance and the catalog live in
 [`src/textures`](src/textures/README.md). Add future sets there using the documented
 four-file naming convention. Remote texture paths keep resolving to the configured
 store.
+
+### Mobile headset tours
+
+Open a tour on an HTTPS URL, tap **Enter VR**, allow motion/orientation access,
+and rotate the phone to landscape before placing it in a slide-in headset.
+The viewer renders separate eye views (64 mm eye separation) and uses phone
+orientation to look around from the current tour viewpoint. **Recenter** aligns
+the current phone pose with the viewpoint's authored direction; **Previous** and
+**Next** change viewpoints. **Exit VR** or Escape restores the normal viewer.
+Fullscreen and landscape locking are requested where supported; otherwise the
+viewer fills the browser viewport. A message appears if no sensor data arrives.
+
+This is a basic stereo viewer, with no headset-specific lens distortion,
+positional tracking, or headset-button navigation. Optical fit and sensor behavior
+need verification on the target phone/headset. Navigation buttons are operated on
+the phone screen (or use existing tour keyboard shortcuts with a remote).

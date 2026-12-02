@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 import { useThree } from '@react-three/fiber';
-import { Box3, Vector3, type PerspectiveCamera } from 'three';
+import { Box3, Euler, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 import type { OrbitControls } from 'three-stdlib';
 import type { Simulation } from './simulation';
 
@@ -11,9 +11,10 @@ export function PhysicsCamera({ simulation, active }: { simulation: Simulation; 
     if (!active || !simulation.bodies.length) return;
     const bounds = new Box3();
     for (const { definition: d } of simulation.bodies) {
-      const center = new Vector3(...d.position), radius = new Vector3(...d.dimensions).length()/2;
-      bounds.expandByPoint(center.clone().addScalar(radius));
-      bounds.expandByPoint(center.clone().addScalar(-radius));
+      const center = new Vector3(...d.position), rotation = new Quaternion().setFromEuler(new Euler(...d.rotation));
+      for (const x of [-1,1]) for (const y of [-1,1]) for (const z of [-1,1]) {
+        bounds.expandByPoint(new Vector3(x*d.dimensions[0]/2, y*d.dimensions[1]/2, z*d.dimensions[2]/2).applyQuaternion(rotation).add(center));
+      }
     }
     const center = bounds.getCenter(new Vector3());
     const radius = bounds.getSize(new Vector3()).length()/2;

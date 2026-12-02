@@ -1,3 +1,6 @@
+import { beforeAll } from 'vitest';
+import { initializePhysics } from './engine';
+beforeAll(initializePhysics);
 import { describe, expect, it } from 'vitest';
 import { createSpatialDocument } from '../model/createSpatialDocument';
 import { parseXyzDslDeclaration } from '../xyzdsl/parser';

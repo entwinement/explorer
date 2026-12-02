@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { beforeAll } from 'vitest';
+import { initializePhysics } from './engine';
+beforeAll(initializePhysics);
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createSpatialDocument } from '../model/createSpatialDocument';

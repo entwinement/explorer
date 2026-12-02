@@ -1114,11 +1114,13 @@ section stretch, jog and wave.
 
 ## Rigid-body force experiments
 
-The initial runtime is a custom TypeScript solver in `src/physics`, using
-Three.js for vector/quaternion mathematics and rendering. No external physics
-engine is currently used. Reevaluate that choice before adding collision
-response, bonds, or joint constraints; the DSL and compiled body/action data
-should remain independent of the solver.
+The runtime uses Rapier 3D 0.21.0, behind the adapter in `src/physics`.
+Three.js remains responsible for rendering and application-side vector math.
+The former isolated-body solver has been replaced for all physics scenes;
+there is one integration/contact model rather than separate free-flight and
+contact modes. The engine is loaded asynchronously only when a scene contains
+physics bodies. Controls wait for initialization and report failures with Retry.
+Reset, source changes, and unmount release the simulation's WASM resources.
 
 Runnable source examples and usage instructions are in
 [First physics experiments](docs/examples/physics/README.md).
@@ -1126,9 +1128,16 @@ Runnable source examples and usage instructions are in
 Physics is opt-in through `body: rigid; mass: 2` on a concrete, plain box
 leaf. Mass is positive kilograms; the box is uniformly dense, with its center
 of mass at its geometric center and inertia calculated from its dimensions.
-Other geometry remains ordinary scene geometry. This first contract has no
-contacts, ground plane, friction, bonds, joints, or deformation under load.
-Bodies can pass through scene geometry and one another.
+`body: fixed` declares an immovable box support, with no `mass` property.
+Both kinds receive box colliders matching their resolved geometry. Declared
+bodies collide with one another; ordinary geometry does not gain colliders
+implicitly. There is no implicit ground plane. Forces addressed to fixed bodies
+produce a diagnostic. Fixed bodies do not receive gravity or move under load.
+
+Friction and restitution are both zero: boxes can slide freely and impacts
+have no intentional bounce. Small transient velocities and millimetre-scale
+penetration are possible from numerical contact correction. Bonds, joints,
+and deformation under load remain out of scope.
 
 ```text
 "Experiment/+0+2/+0+2/+0+2" : "gravity: 0,-9.81,0"
@@ -1189,12 +1198,50 @@ using its initial orientation, without inheritance into unrelated bodies.
 Explorer exposes Play/Pause, a 1/120-second Step, and Reset when supported bodies
 exist. Initial velocities are zero. Editing the document resets the experiment
 and pauses it. Runtime transforms never overwrite authored source. The overlay
-shows linear and angular velocity, recent center-of-mass trails, and net force
+shows linear and angular velocity, recent center-of-mass trails, and applied-force-plus-gravity
 arrows starting outside each body (0.04 scene metres per newton, capped at 0.8
 metres). Physics scenes add inspection lighting and frame the initial bodies.
-Physics advances at 120 Hz, with at most 0.1 seconds of catch-up per rendered frame. Rotation uses
-world angular momentum and the rotated box inertia tensor; it is a numerical
-approximation, not a precision engineering solver.
+Physics advances at 120 Hz, with at most 0.1 seconds of catch-up per rendered
+frame. Action end times split steps as before. Rapier uses f32 arithmetic and
+numerical integration, so trajectories can differ slightly from the previous
+analytical constant-acceleration integration. Tests use explicit numerical
+tolerances against the analytical cases, not bit-for-bit trajectories.
+Dynamic bodies use continuous collision detection and eight solver iterations.
+Sleeping is disabled for this exploratory scope so resting support reactions
+remain available each step. Extreme scales, long-running trajectories, and
+large stacks have not been qualified as engineering-grade simulations.
+
+### Contact and support
+
+```text
+"Experiment/+0+4/+0+3/+0+4" : ""
+"Experiment/Floor/+0+4/+0+20c/+0+4" : "body: fixed; color: gray"
+"Experiment/Block/+180c+40c/+2+40c/+180c+40c" : "body: rigid; mass: 2; color: orange"
+```
+
+The 2 kg block falls onto the finite floor. Its resting center is approximately
+Y = 0.4 m. Gravity remains about -19.62 N along world Y; the support reaction
+is about +19.62 N, with the opposite reaction reported on the fixed floor.
+Removing `body: fixed` makes the floor visual-only and the block falls through.
+
+The panel distinguishes applied force plus gravity (yellow arrows) from contact
+reaction (green arrows), in world XYZ newtons. Contact reactions come from
+Rapier contact-force events, summed over all contacting pairs for each body.
+They represent the last physics substep, not a smoothed sensor reading;
+impacts can briefly produce large values. Contact-force direction is reversed
+for the first collider and applied oppositely to the second, with equal and
+opposite reactions tested. Reset clears reactions and restores authored poses.
+
+Rapier was selected for oriented box contact, fixed/dynamic bodies, CCD, and
+contact-force reporting with a path toward later constraints. The previously
+transitive 0.12.0 version reported only a fraction of resting support force in
+our multi-iteration checks; 0.21.0 passes the weight/reaction tests. Cannon-es
+was also considered for synchronous JavaScript integration, but Rapier's CCD
+and contact/constraint capabilities fit the planned progression better.
+References: [Rapier bodies](https://rapier.rs/docs/user_guides/javascript/rigid_bodies/),
+[colliders](https://rapier.rs/docs/user_guides/javascript/colliders/),
+[contact events](https://rapier.rs/docs/user_guides/javascript/advanced_collision_detection_js/),
+[Cannon-es contact equations](https://pmndrs.github.io/cannon-es/docs/classes/ContactEquation.html).
 
 The first version supports plain box leaves under unscaled components.
 Container bodies, nested bodies, rounded/deformed boxes, imported models,

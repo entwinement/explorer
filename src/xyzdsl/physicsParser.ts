@@ -3,7 +3,7 @@ export type Triple = [number, number, number];
 export const NAMED_POINTS = ['center', 'left', 'right', 'bottom', 'top', 'front', 'back'] as const;
 export type NamedPoint = typeof NAMED_POINTS[number];
 export interface ForceAction { vector: Triple; point: NamedPoint | Triple; duration: number }
-export interface PhysicsProperties { body?: { mass: number }; gravity?: Triple; action?: ForceAction }
+export interface PhysicsProperties { body?: { mass: number; motion: 'dynamic' | 'fixed' }; gravity?: Triple; action?: ForceAction }
 export const PHYSICS_PROPERTIES = ['body', 'mass', 'gravity', 'action', 'vector', 'point', 'duration'];
 
 export function parsePhysicsProperties(declarations: XyzDslPropertyDeclaration[]): PhysicsProperties {
@@ -34,11 +34,16 @@ export function parsePhysicsProperties(declarations: XyzDslPropertyDeclaration[]
   }
   if (['vector', 'point', 'duration'].some(has)) throw Error('vector, point, and duration require action: force.');
   if (has('body')) {
-    if (values.get('body') !== 'rigid') throw Error('Only body: rigid is supported.');
-    if (!has('mass')) throw Error('A rigid body requires mass in kilograms.');
-    const mass = number(values.get('mass')!);
-    if (mass <= 0) throw Error('Mass must be positive kilograms.');
-    result.body = { mass };
+    if (!['rigid', 'fixed'].includes(values.get('body')!)) throw Error('body must be rigid or fixed.');
+    if (values.get('body') === 'fixed') {
+      if (has('mass')) throw Error('Fixed bodies do not declare mass.');
+      result.body = { mass: 0, motion: 'fixed' };
+    } else {
+      if (!has('mass')) throw Error('A rigid body requires mass in kilograms.');
+      const mass = number(values.get('mass')!);
+      if (mass <= 0) throw Error('Mass must be positive kilograms.');
+      result.body = { mass, motion: 'dynamic' };
+    }
   } else if (has('mass')) throw Error('mass requires body: rigid on the same declaration.');
   if (has('gravity')) result.gravity = triple(values.get('gravity')!);
   return result;

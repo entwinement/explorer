@@ -1,3 +1,6 @@
+import { beforeAll } from 'vitest';
+import { initializePhysics } from './engine';
+beforeAll(initializePhysics);
 import { describe, expect, it } from 'vitest';
 import { createSpatialDocument } from '../model/createSpatialDocument';
 import { parseXyzDslDocument } from '../xyzdsl/parser';
@@ -12,6 +15,8 @@ function setup(source: string) {
   expect(document.physics?.bodies).toHaveLength(1);
   return { document, simulation: new Simulation(document.physics!) };
 }
+// Rapier uses f32 arithmetic and numerical integration. Position error bounds
+// allow at most one 120 Hz step of constant-acceleration integration error.
 describe('body-addressed force contract', () => {
   it('keeps geometry and accumulates actions, including forward declarations', () => {
     const source = [force(), component, block(), force('0,0,5')].join('\n');
@@ -21,20 +26,20 @@ describe('body-addressed force contract', () => {
     expect(simulation.bodies[0].definition.actions).toHaveLength(2);
     expect(resolveXyzDslDocument(parseXyzDslDocument(source).value!).objects).toHaveLength(2);
     simulation.step(1);
-    expect(simulation.bodies[0].velocity.x).toBeCloseTo(5, 8);
-    expect(simulation.bodies[0].velocity.z).toBeCloseTo(2.5, 8);
+    expect(simulation.bodies[0].velocity.x).toBeCloseTo(5, 3);
+    expect(simulation.bodies[0].velocity.z).toBeCloseTo(2.5, 3);
   });
   it('matches constant-force displacement, inverse-mass acceleration, and coasting', () => {
     for (const mass of [2, 4]) {
       const { simulation, document } = setup([component, block(mass), force()].join('\n'));
       simulation.step(1);
       const b = simulation.bodies[0];
-      expect(b.position.x).toBeCloseTo(.5 + 5/mass, 8);
-      expect(b.velocity.x).toBeCloseTo(10/mass, 8);
+      expect(Math.abs(b.position.x - (.5 + 5/mass))).toBeLessThan(.025);
+      expect(b.velocity.x).toBeCloseTo(10/mass, 3);
       expect(b.angularVelocity.length()).toBe(0);
       simulation.step(1);
-      expect(b.position.x).toBeCloseTo(.5 + 15/mass, 8);
-      expect(b.velocity.x).toBeCloseTo(10/mass, 8);
+      expect(Math.abs(b.position.x - (.5 + 15/mass))).toBeLessThan(.025);
+      expect(b.velocity.x).toBeCloseTo(10/mass, 3);
       expect(document.renderNodes[0].transform.position[0]).toBe(.5);
       expect(simulation.document(document).renderNodes[0].transform.position[0]).toBeCloseTo(b.position.x);
     }
@@ -43,8 +48,8 @@ describe('body-addressed force contract', () => {
     for (const mass of [1, 5]) {
       const { simulation } = setup(block(mass).replace('Experiment/Block', 'Block'));
       simulation.step(1);
-      expect(simulation.bodies[0].velocity.y).toBeCloseTo(-9.81, 8);
-      expect(simulation.bodies[0].position.y).toBeCloseTo(.5 - 9.81/2, 8);
+      expect(simulation.bodies[0].velocity.y).toBeCloseTo(-9.81, 3);
+      expect(Math.abs(simulation.bodies[0].position.y - (.5 - 9.81/2))).toBeLessThan(.05);
     }
     expect(createSpatialDocument('"+0+1/+0+1/+0+1":""').physics?.bodies).toEqual([]);
   });
@@ -55,21 +60,21 @@ describe('body-addressed force contract', () => {
     expect(b.angularVelocity.z).toBeLessThan(-1);
     const momentum = b.momentum.clone();
     simulation.step(.5);
-    expect(b.momentum.distanceTo(momentum)).toBeLessThan(1e-10);
-    expect(b.orientation.length()).toBeCloseTo(1, 10);
+    expect(b.momentum.distanceTo(momentum)).toBeLessThan(1e-4);
+    expect(b.orientation.length()).toBeCloseTo(1, 5);
   });
   it('uses component axes and points under translation and rotation', () => {
     const { simulation } = setup([component.replace('+0+4/+0+4/+0+4', '+2+4/+0+4/+0+4').replace('gravity: 0,0,0', 'gravity: 0,0,0; rotation: 0,0,90'), block(), force('10,0,0', '50c,50c,50c')].join('\n'));
     simulation.step(.1);
     const b = simulation.bodies[0];
     expect(b.velocity.x).toBeCloseTo(0, 8);
-    expect(b.velocity.y).toBeCloseTo(.5, 8);
+    expect(b.velocity.y).toBeCloseTo(.5, 5);
     expect(b.angularVelocity.length()).toBeCloseTo(0, 8);
   });
   it('uses the nearest concrete component through namespace-only groups', () => {
     const { simulation } = setup([component.replace('gravity: 0,0,0', 'gravity: 0,0,0; rotation: 0,0,90'), block().replace('Experiment/Block', 'Experiment/Group/Block'), force().replace('Experiment/Block', 'Experiment/Group/Block')].join('\n'));
     simulation.step(.1);
-    expect(simulation.bodies[0].velocity.y).toBeCloseTo(.5, 8);
+    expect(simulation.bodies[0].velocity.y).toBeCloseTo(.5, 5);
     expect(simulation.bodies[0].velocity.x).toBeCloseTo(0, 8);
   });
   it('does not let a malformed action replace a body', () => {
@@ -82,8 +87,8 @@ describe('body-addressed force contract', () => {
     const b = new Simulation(document.physics!);
     a.step(.1);
     for (let i = 0; i < 10; i++) b.step(.01);
-    expect(a.bodies[0].velocity.x).toBeCloseTo(.065, 10);
-    expect(a.bodies[0].position.x).toBeCloseTo(b.bodies[0].position.x, 10);
+    expect(a.bodies[0].velocity.x).toBeCloseTo(.065, 6);
+    expect(a.bodies[0].position.x).toBeCloseTo(b.bodies[0].position.x, 4);
   });
   it('diagnoses missing bodies and unsupported geometry', () => {
     expect(createSpatialDocument(force()).diagnostics[0].message).toContain('existing supported rigid body');

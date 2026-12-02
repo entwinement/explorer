@@ -5,7 +5,7 @@ import type { SpatialObject, ParseDiagnostic } from '../xyzdsl/types';
 import type { ResolvedSpatialObject } from '../xyzdsl/resolveDocument';
 import type { ForceAction, Triple } from '../xyzdsl/physicsParser';
 export interface CompiledForce { vector: Triple; offset: Triple; duration: number }
-export interface BodyDefinition { id: string; name: string; mass: number; position: Triple; rotation: Triple; dimensions: Triple; gravity: Triple; actions: CompiledForce[] }
+export interface BodyDefinition { id: string; name: string; motion: 'dynamic' | 'fixed'; mass: number; position: Triple; rotation: Triple; dimensions: Triple; gravity: Triple; actions: CompiledForce[] }
 export interface PhysicsDefinition { bodies: BodyDefinition[] }
 
 export function compilePhysics(parsed: SpatialObject[], resolved: ResolvedSpatialObject[], nodes: SpatialNode[], diagnostics: ParseDiagnostic[]): PhysicsDefinition {
@@ -41,7 +41,7 @@ export function compilePhysics(parsed: SpatialObject[], resolved: ResolvedSpatia
     const gravity = new Vector3(...(gravityOwner ? objects.get(gravityOwner.id)!.physics!.gravity! : [0, -9.81, 0] as Triple));
     // Gravity is a field fixed in the declaring component's initial orientation.
     if (gravityOwner) gravity.applyQuaternion(new Quaternion().setFromEuler(new Euler(...gravityOwner.transform.rotation)));
-    bodies.push({ id: node.id, name: node.namespacePath?.replace(/\/$/, '') ?? node.id, mass: object.physics.body.mass, position: [...node.transform.position], rotation: [...node.transform.rotation], dimensions: [...node.transform.scale], gravity: gravity.toArray(), actions: [] });
+    bodies.push({ id: node.id, name: node.namespacePath?.replace(/\/$/, '') ?? node.id, motion: object.physics.body.motion, mass: object.physics.body.mass, position: [...node.transform.position], rotation: [...node.transform.rotation], dimensions: [...node.transform.scale], gravity: gravity.toArray(), actions: [] });
   }
   for (const object of parsed) {
     const action: ForceAction | undefined = object.physics?.action;
@@ -49,6 +49,7 @@ export function compilePhysics(parsed: SpatialObject[], resolved: ResolvedSpatia
     const path = object.namespace.join('/') + '/';
     const node = byPath.get(path), body = bodies.find(b => b.id === node?.id);
     if (!body || !node) { report(object, 'Force action must address an existing supported rigid body.'); continue; }
+    if (body.motion === 'fixed') { report(object, 'Force actions require a dynamic body; fixed supports cannot be driven by forces.'); continue; }
     const parent = parents.get(node.id);
     const vector = new Vector3(...action.vector);
     if (parent) vector.applyQuaternion(new Quaternion().setFromEuler(new Euler(...parent.transform.rotation)));

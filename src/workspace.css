@@ -1803,7 +1803,9 @@ button {
 .visibility-lighting-toggle:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
 .mode-controls { right: 10rem; }
 
-.mobile-vr-controls { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 60; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 90%; }
+/* Keep VR entry below the 44px page preferences row, with an 8px gap. */
+.mobile-vr-controls { position: absolute; top: calc(max(1rem, env(safe-area-inset-top)) + 52px); right: max(12px, env(safe-area-inset-right)); z-index: 60; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 90%; }
+.mobile-vr .mobile-vr-controls { top: max(12px, env(safe-area-inset-top)); }
 .mobile-vr-controls button, .mobile-vr-controls span { color: white; background: #151820e6; padding: 8px 12px; border-radius: 8px; }
 .scene-viewport.mobile-vr { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 10000; background: #151820; }
 .mobile-vr .gallery-scene-card { transform: none; border-radius: 0; box-shadow: none; }
